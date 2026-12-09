@@ -9,6 +9,15 @@ import {
 import { RelayOpenError, RelayTimeoutError } from './errors';
 import { clampTimerDelay } from './timers';
 
+/**
+ * A circuit breaker. Run calls through {@link Relay.run}: after `failureThreshold`
+ * consecutive failures the relay opens and fails fast with `RelayOpenError`, then
+ * lets a single trial call through once the cooldown ends.
+ *
+ * It extends `EventEmitter` and emits the events in {@link RelayEvents}.
+ *
+ * @typeParam TFallback - The type returned by the fallbacks.
+ */
 export class Relay<TFallback = any> extends EventEmitter {
   private static defaultInstance: Relay | null = null;
 
@@ -88,11 +97,20 @@ export class Relay<TFallback = any> extends EventEmitter {
    * directly as `relay.run(primary.method)` without `.bind()`.
    * @param primary The primary object or function.
    * @param fallback The fallback object or function.
+   * @typeParam P - The primary function or object.
+   * @typeParam F - The fallback function or object.
    */
   public register<
     P extends (...args: any[]) => Promise<any>,
     F extends (error: Error, ...args: Parameters<P>) => Promise<any>
   >(primary: P, fallback: F): void;
+  /**
+   * Registers the methods of a fallback object for the same-named methods of a primary object.
+   * @param primary The primary object.
+   * @param fallback The fallback object.
+   * @typeParam P - The primary object.
+   * @typeParam F - The fallback object.
+   */
   public register<P extends object, F extends object>(primary: P, fallback: F): void;
   public register(primary: any, fallback: any): void {
     if (typeof primary === 'function' && typeof fallback === 'function') {
@@ -145,6 +163,7 @@ export class Relay<TFallback = any> extends EventEmitter {
    * Executes a function protected by the Relay.
    * @param fn The asynchronous function to be executed.
    * @param args Arguments to be passed to the function.
+   * @typeParam T - The function type; its arguments and result type are kept.
    */
   public async run<T extends (...args: any[]) => Promise<any>>(
     fn: T,
@@ -322,10 +341,12 @@ export class Relay<TFallback = any> extends EventEmitter {
     this.emit(RelayEvents.HALF_OPEN);
   }
 
+  /** The current state of the relay. */
   public get state(): RelayState {
     return this.#state;
   }
 
+  /** When the last failure happened, as a `Date.now()` timestamp, or `0` if none. */
   public get lastFailureTime(): number {
     return this.#lastFailureTime;
   }

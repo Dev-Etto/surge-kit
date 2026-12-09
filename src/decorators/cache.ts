@@ -2,6 +2,9 @@ import { MAX_TIMER_DELAY, monotonicNow } from '../timers';
 import { decorateMethod, LayerRank } from './pipeline';
 import { assertInteger, assertNumber } from './validate';
 
+/**
+ * Options for `@Cache`.
+ */
 export interface CacheOptions {
   /**
    * Time in milliseconds a result stays cached.

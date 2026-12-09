@@ -22,11 +22,13 @@ cd surge-kit
 npm ci
 ```
 
-| Command         | What it does                                          |
-| --------------- | ----------------------------------------------------- |
-| `npm run lint`  | Runs ESLint on `src/`                                 |
-| `npm test`      | Runs the Jest test suite; coverage must stay at 100%  |
-| `npm run build` | Compiles the library to `dist/` (CommonJS + typings)  |
+| Command             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `npm run lint`      | Runs ESLint and checks that every public export is documented       |
+| `npm test`          | Runs the Jest test suite; coverage must stay at 100%                |
+| `npm run build`     | Compiles the library to `dist/` (CommonJS + typings)                |
+| `npm run docs`      | Builds the API reference with TypeDoc into `site/`                  |
+| `npm run changeset` | Describes your change for the changelog (see [RELEASING.md](RELEASING.md)) |
 
 CI runs them on Node 22 and 24 for every push and pull request, then installs the packed package and loads it from CommonJS and ESM. Run them before opening a pull request.
 
@@ -36,7 +38,7 @@ The project uses git-flow:
 
 - `develop` is the default branch and the target of every pull request.
 - Work on `feature/*` or `fix/*` branches created from `develop`.
-- `main` only receives releases, through `release/vX.Y.Z` branches.
+- `main` only receives releases, through `release/vX.Y.Z` branches. [RELEASING.md](RELEASING.md) describes the process.
 
 Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`, `refactor:`.
 
@@ -45,8 +47,9 @@ Commit messages and pull request titles follow [Conventional Commits](https://ww
 1. Fork the repository and create a branch from `develop`: `git checkout -b feature/my-feature develop`.
 2. Make your changes in `src/`.
 3. Add tests. A new feature needs tests, and a bug fix needs a test that fails without the fix. Tests sit next to the code (`*.test.ts`) and use `jest.useFakeTimers()`. Call `relay.cleanup()` and `Relay.clearDefault()` in `afterEach`.
-4. If the public API changes, update both `README.md` and `README.pt-BR.md`.
-5. Open the pull request against `develop` and fill in the template.
+4. If the public API changes, update both `README.md` and `README.pt-BR.md`, and document new exports with JSDoc.
+5. If the change reaches users, add a changeset with `npm run changeset`.
+6. Open the pull request against `develop` and fill in the template.
 
 ## Code style
 

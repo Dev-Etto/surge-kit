@@ -11,7 +11,10 @@ export class RelayOpenError extends Error {
  * Error thrown when an execution exceeds the configured `executionTimeout`.
  */
 export class RelayTimeoutError extends Error {
-  constructor(public readonly timeout: number) {
+  constructor(
+    /** The `executionTimeout` that was exceeded, in milliseconds. */
+    public readonly timeout: number
+  ) {
     super('Execution timed out');
     this.name = 'RelayTimeoutError';
   }
@@ -22,7 +25,9 @@ export class RelayTimeoutError extends Error {
  */
 export class BulkheadRejectedError extends Error {
   constructor(
+    /** The `maxConcurrent` option of the bulkhead. */
     public readonly maxConcurrent: number,
+    /** The `maxQueue` option of the bulkhead. */
     public readonly maxQueue: number
   ) {
     super(
@@ -37,7 +42,9 @@ export class BulkheadRejectedError extends Error {
  */
 export class RateLimitExceededError extends Error {
   constructor(
+    /** The `limit` option: calls allowed per window. */
     public readonly limit: number,
+    /** The `windowMs` option: the window length in milliseconds. */
     public readonly windowMs: number,
     /** Milliseconds until a call would be accepted again. */
     public readonly retryAfterMs: number

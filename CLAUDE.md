@@ -11,12 +11,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run build                 # clean + tsc → dist/ (test files excluded)
 npm test                      # jest (ts-jest), coverage always on, 100% threshold
-npm run lint                  # eslint . (flat config in eslint.config.js)
+npm run lint                  # eslint . (flat config) + typedoc --emit none (every public export needs JSDoc)
+npm run docs                  # TypeDoc API reference → site/
+npm run changeset             # add a changeset for user-facing changes
 npx jest src/relay.test.ts    # single test file
 npx jest -t "should open"     # single test by name
 ```
 
 `prepublishOnly` runs lint → test → build. CI (`.github/workflows/ci.yml`) runs the same on Node 22 and 24, then packs the package and loads it from CommonJS and ESM. The package is CommonJS with an `exports` map, so only the root entry point (and `package.json`) can be imported. TypeScript 6 defaults `types` to `[]`, so `tsconfig.json` and the inline ts-jest config list them explicitly.
+
+Releases: Changesets → `npm run release:version` on a `release/vX.Y.Z` branch → PR to `main` → push tag `vX.Y.Z`. `.github/workflows/release.yml` publishes to npm via trusted publishing (OIDC, no token) with provenance, creates the GitHub release from the `CHANGELOG.md` section, and deploys the TypeDoc site to GitHub Pages (`docs.yml`). See `RELEASING.md`.
 
 ## Architecture
 
@@ -47,4 +51,5 @@ Tests sit next to the source (`*.test.ts`) and use `jest.useFakeTimers()`. Call 
 ## Repo conventions
 
 - Git-flow branching: work on `feature/*` branches off `develop`, which is the default/PR branch. Releases go through `release/vX.Y.Z` branches.
-- Docs exist in two languages: `README.md` and `README.pt-BR.md`. Update both when the public API changes.
+- Docs exist in two languages: `README.md` and `README.pt-BR.md`. Update both when the public API changes. The TypeDoc site renders `README.md` as its home page and `README.pt-BR.md` as a project document.
+- Keep the repository lean: no helper scripts or assets unless something uses them; prefer inline CI steps.

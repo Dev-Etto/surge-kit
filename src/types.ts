@@ -2,13 +2,20 @@
  * Possible states of the Relay.
  */
 export const RelayState = {
+  /** Calls run normally and failures are counted. */
   CLOSED: 'CLOSED',
+  /** Calls are not attempted and fail with `RelayOpenError`. */
   OPEN: 'OPEN',
+  /** A single trial call runs; its outcome closes or reopens the relay. */
   HALF_OPEN: 'HALF_OPEN',
 } as const;
 
 export type RelayState = (typeof RelayState)[keyof typeof RelayState];
 
+/**
+ * Options after the defaults are applied.
+ * @internal
+ */
 export type InternalOptions<TFallback = any> = Required<
   Omit<RelayOptions<TFallback>, 'onFallback'>
 > & { onFallback: ((error: Error) => Promise<TFallback>) | null };
@@ -17,13 +24,21 @@ export type InternalOptions<TFallback = any> = Required<
  * Events emitted by the Relay instance.
  */
 export const RelayEvents = {
+  /** The relay opened. Listeners receive the error that opened it. */
   OPEN: 'open',
+  /** The relay closed after a successful trial call. */
   CLOSE: 'close',
+  /** The cooldown ended and the relay lets a trial call through. */
   HALF_OPEN: 'halfOpen',
+  /** A call succeeded. */
   SUCCESS: 'success',
+  /** A call failed or timed out. Listeners receive the error. */
   FAILURE: 'failure',
 } as const;
 
+/**
+ * Options for `new Relay(options)`.
+ */
 export interface RelayOptions<TFallback = any> {
   /**
    * The number of consecutive failures before opening the relay.

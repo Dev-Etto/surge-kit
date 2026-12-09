@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      PRERELEASE: ${{ contains(github.ref_name, '-') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Use an npm that supports trusted publishing (OIDC)
+        run: npm install --global npm@^11.5.1
+      - run: npm ci
+      - name: Check that the tag is the package version
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Check whether this version is already on npm
+        id: npm
+        run: |
+          if npm view "surge-kit@${GITHUB_REF_NAME#v}" version > /dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish with provenance through trusted publishing (checks run in prepublishOnly)
+        if: ${{ steps.npm.outputs.published != 'true' }}
+        run: npm publish --tag ${{ env.PRERELEASE == 'true' && 'next' || 'latest' }}
+      - name: Create the GitHub release with the changelog section as notes
+        run: |
+          awk -v heading="## ${GITHUB_REF_NAME#v}" '$0 == heading { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md \
+            ${{ env.PRERELEASE == 'true' && '--prerelease' || '--latest' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  docs:
+    name: Publish the documentation
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml
