@@ -1,0 +1,55 @@
+name: Feature request
+description: Suggest a new feature or an improvement to surge-kit.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement!
+        Please search the [existing issues](https://github.com/Dev-Etto/surge-kit/issues) first to see if it was already proposed.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or context
+      description: What problem are you trying to solve? Why is it hard today?
+      placeholder: When the upstream service is down, I need to ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you would like it to work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: api
+    attributes:
+      label: Desired API (optional)
+      description: A code snippet showing how you would like to use the feature.
+      placeholder: |
+        @Timeout(5_000)
+        async getProduct(id: string) { ... }
+      render: ts
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other solutions or workarounds you have tried.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to open a pull request for this feature.
+          required: false

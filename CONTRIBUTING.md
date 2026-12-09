@@ -1,45 +1,59 @@
-# Contributing to Surge Kit
+# Contributing to surge-kit
 
-First off, thank you for considering contributing to Surge Kit! We love community involvement.
+Thanks for your interest in contributing! This guide explains how to run the project, how branches and commits are organized, and how to open a pull request.
 
-## Our Standard of Behavior
+By taking part you agree to follow the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, follow [SECURITY.md](SECURITY.md) instead of opening an issue. Questions go to [Discussions](https://github.com/Dev-Etto/surge-kit/discussions).
 
-To maintain a welcoming, professional, and inclusive environment, we expect all contributors to follow a few simple rules:
+## Prerequisites
 
-* **Be Respectful:** Treat everyone with respect. Constructive criticism is welcome, but derogatory or offensive comments and any form of harassment will not be tolerated.
-* **Stay on Topic:** Keep discussions focused on the project and the technical issues at hand.
-* **Be Constructive:** The goal is to improve the library. If you disagree with an approach, please propose an alternative.
+- [Node.js](https://nodejs.org/) at the version in `.nvmrc`. With [nvm](https://github.com/nvm-sh/nvm):
 
-The project maintainer (João Neto)[https://github.com/Dev-Etto] reserves the right to moderate, edit, or reject any contributions that do not align with these standards.
+  ```bash
+  nvm use
+  ```
 
-## How to Contribute
+- npm (comes with Node.js).
 
-### Reporting Bugs (Issues)
+## Running the project
 
-* Check if the issue already exists [here](https://github.com/Dev-Etto/surge-kit/issues).
-* Clearly describe the bug, including steps to reproduce it, your Node.js version, and the `surge-kit` version.
+```bash
+git clone https://github.com/Dev-Etto/surge-kit.git
+cd surge-kit
+npm ci
+```
 
-### Suggesting Enhancements
+| Command             | What it does                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| `npm run lint`      | Runs ESLint and checks that every public export is documented       |
+| `npm test`          | Runs the Jest test suite; coverage must stay at 100%                |
+| `npm run build`     | Compiles the library to `dist/` (CommonJS + typings)                |
+| `npm run docs`      | Builds the API reference with TypeDoc into `site/`                  |
+| `npm run changeset` | Describes your change for the changelog (see [RELEASING.md](RELEASING.md)) |
 
-* Open an issue with the title "Feature Request: [Your Idea]".
-* Describe the problem your idea solves and how it would benefit users.
+CI runs them on Node 22 and 24 for every push and pull request, then installs the packed package and loads it from CommonJS and ESM. Run them before opening a pull request.
 
-### Submitting a Pull Request (PR)
+## Branches and commits
 
-1.  **Fork** the repository (`https://github.com/Dev-Etto/surge-kit/fork`).
-2.  **Clone** your fork: `git clone https://github.com/YourUsername/surge-kit.git`
-3.  **Create a Branch:** `git checkout -b feature/my-feature develop`
-4.  **Make your changes** to the code, primarily within the `src/` directory.
-5.  **Add Tests:** If you add a new feature, it *must* include tests. If you fix a bug, add a test that would fail without your fix. Tests are located in `src/` (e.g., `relay.test.ts`).
-6.  **Run Tests and Lint:** Ensure everything is passing before submitting.
-    ```bash
-    # Run all tests
-    npm test
-    
-    # Check code style
-    npm run lint
-    ```
-    *(The `test` and `lint` scripts are defined in `package.json`)*
-7.  **Commit** your changes.
-8.  **Push** to your branch: `git push origin feature/my-feature`
-9.  **Open a Pull Request** to the `develop` branch of the `Dev-Etto/surge-kit` repository.
+The project uses git-flow:
+
+- `develop` is the default branch and the target of every pull request.
+- Work on `feature/*` or `fix/*` branches created from `develop`.
+- `main` only receives releases, through `release/vX.Y.Z` branches. [RELEASING.md](RELEASING.md) describes the process.
+
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`, `refactor:`.
+
+## Pull requests
+
+1. Fork the repository and create a branch from `develop`: `git checkout -b feature/my-feature develop`.
+2. Make your changes in `src/`.
+3. Add tests. A new feature needs tests, and a bug fix needs a test that fails without the fix. Tests sit next to the code (`*.test.ts`) and use `jest.useFakeTimers()`. Call `relay.cleanup()` and `Relay.clearDefault()` in `afterEach`.
+4. If the public API changes, update both `README.md` and `README.pt-BR.md`, and document new exports with JSDoc.
+5. If the change reaches users, add a changeset with `npm run changeset`.
+6. Open the pull request against `develop` and fill in the template.
+
+## Code style
+
+- Zero runtime dependencies: only Node.js built-ins may be imported.
+- New decorators pick a rank in the layer pipeline (`src/decorators/pipeline.ts`) and are re-exported from `src/decorators/index.ts`.
+- New error classes go in `src/errors.ts` and set `this.name`.
+- Option validation throws a `TypeError` at decoration time.

@@ -10,6 +10,9 @@ import {
   LayerRank,
 } from './pipeline';
 
+/**
+ * Code of the process warning emitted when class-level `@UseRelay` finds no `async` methods to wrap.
+ */
 export const NO_ASYNC_METHODS_WARNING = 'SURGE_KIT_NO_ASYNC_METHODS';
 
 /**

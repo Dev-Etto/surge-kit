@@ -2,7 +2,7 @@ import { assertLegacyDecorator, callWithErrorHandler, decorateClassMethods, Laye
 
 /**
  * Class decorator to define a fallback class.
- * When used with @RelayClass or @UseRelay, if the primary class methods fail,
+ * When used with `@RelayClass` or `@UseRelay`, if the primary class methods fail,
  * the corresponding methods from the fallback class will be called.
  * 
  * @param FallbackClass The fallback class constructor.

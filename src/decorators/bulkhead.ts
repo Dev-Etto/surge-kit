@@ -2,6 +2,9 @@ import { BulkheadRejectedError } from '../errors';
 import { decorateMethod, LayerRank } from './pipeline';
 import { assertInteger } from './validate';
 
+/**
+ * Options for `@Bulkhead`.
+ */
 export interface BulkheadOptions {
   /**
    * Maximum number of calls of the method running at the same time.

@@ -1,11 +1,18 @@
 {
   "name": "surge-kit",
-  "version": "0.6.0",
-  "description": "A lightweight, zero-dependency, and modern Circuit Breaker and resilience toolkit for Node.js: retry, bulkhead, rate limit and cache decorators.",
+  "version": "0.7.0",
+  "description": "Zero-dependency circuit breaker and resilience toolkit for Node.js and TypeScript: retry with backoff, bulkhead, rate limit, cache and fallback, as a small API or decorators.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22"
   },
   "files": [
     "dist"
@@ -14,37 +21,40 @@
     "clean": "rm -rf dist",
     "build": "npm run clean && tsc",
     "test": "jest",
-    "lint": "eslint src/**/*.ts",
-    "prepublishOnly": "npm run lint && npm run test && npm run build",
-    "publish:npm": "npm publish --access=public"
+    "lint": "eslint . && typedoc --emit none",
+    "docs": "typedoc",
+    "changeset": "changeset",
+    "release:version": "changeset version && npm install --package-lock-only --no-audit --no-fund",
+    "prepublishOnly": "npm run lint && npm run test && npm run build"
   },
   "keywords": [
     "circuit-breaker",
+    "circuit-breaker-pattern",
     "resilience",
     "fault-tolerance",
-    "async",
-    "typescript",
-    "zero-dependency",
-    "microservices",
-    "reliability",
-    "stability",
-    "fail-fast",
-    "decorators",
-    "backend",
-    "nodejs",
-    "api-wrapper",
-    "production-ready",
-    "exponential-backoff",
-    "fallback",
     "retry",
+    "exponential-backoff",
     "bulkhead",
     "rate-limit",
+    "rate-limiter",
     "cache",
     "memoize",
-    "metrics",
-    "network-protection"
+    "fallback",
+    "timeout",
+    "fail-fast",
+    "decorators",
+    "typescript-decorators",
+    "hystrix",
+    "resilience4j",
+    "microservices",
+    "typescript",
+    "nodejs",
+    "zero-dependency"
   ],
-  "author": "João Neto - contato.devetto@gmail.com",
+  "author": {
+    "name": "Dev-Etto",
+    "url": "https://github.com/Dev-Etto"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -53,19 +63,22 @@
   "bugs": {
     "url": "https://github.com/Dev-Etto/surge-kit/issues"
   },
-  "homepage": "https://github.com/Dev-Etto/surge-kit#readme",
+  "homepage": "https://dev-etto.github.io/surge-kit/",
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@eslint/js": "^9.39.5",
     "@types/jest": "^30.0.0",
-    "@types/node": "^20.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.47.0",
-    "@typescript-eslint/parser": "^8.47.0",
-    "eslint": "^8.57.1",
-    "eslint-plugin-jest": "^29.1.0",
-    "jest": "^30.2.0",
-    "ts-jest": "^29.4.5",
-    "typescript": "^5.0.0"
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jest": "^29.17.4",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   },
-  "eslintConfig": {
-    "extends": "./.eslintrc.js"
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }
