@@ -1,6 +1,6 @@
 {
   "name": "surge-kit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Zero-dependency circuit breaker and resilience toolkit for Node.js and TypeScript: retry with backoff, bulkhead, rate limit, cache and fallback, as a small API or decorators.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
