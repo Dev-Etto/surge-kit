@@ -4,8 +4,15 @@
   "description": "Zero-dependency circuit breaker and resilience toolkit for Node.js and TypeScript: retry with backoff, bulkhead, rate limit, cache and fallback, as a small API or decorators.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22"
   },
   "files": [
     "dist"
@@ -14,7 +21,7 @@
     "clean": "rm -rf dist",
     "build": "npm run clean && tsc",
     "test": "jest",
-    "lint": "eslint src/**/*.ts",
+    "lint": "eslint .",
     "prepublishOnly": "npm run lint && npm run test && npm run build",
     "publish:npm": "npm publish --access=public"
   },
@@ -56,17 +63,14 @@
   },
   "homepage": "https://github.com/Dev-Etto/surge-kit#readme",
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/jest": "^30.0.0",
-    "@types/node": "^20.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.47.0",
-    "@typescript-eslint/parser": "^8.47.0",
-    "eslint": "^8.57.1",
-    "eslint-plugin-jest": "^29.1.0",
-    "jest": "^30.2.0",
-    "ts-jest": "^29.4.5",
-    "typescript": "^5.0.0"
-  },
-  "eslintConfig": {
-    "extends": "./.eslintrc.js"
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jest": "^29.17.4",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

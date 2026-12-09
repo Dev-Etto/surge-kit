@@ -4,19 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`surge-kit` is a zero-dependency Circuit Breaker library for Node.js (>=20, see `.nvmrc`), written in TypeScript and published to npm. The circuit breaker class is called `Relay`. Keep it at zero runtime dependencies: only Node built-ins (e.g. `events`) may be imported.
+`surge-kit` is a zero-dependency Circuit Breaker library for Node.js (>=22, see `.nvmrc`), written in TypeScript and published to npm. The circuit breaker class is called `Relay`. Keep it at zero runtime dependencies: only Node built-ins (e.g. `events`) may be imported.
 
 ## Commands
 
 ```bash
 npm run build                 # clean + tsc → dist/ (test files excluded)
-npm test                      # jest (ts-jest), coverage always on
-npm run lint                  # eslint src/**/*.ts
+npm test                      # jest (ts-jest), coverage always on, 100% threshold
+npm run lint                  # eslint . (flat config in eslint.config.js)
 npx jest src/relay.test.ts    # single test file
 npx jest -t "should open"     # single test by name
 ```
 
-`prepublishOnly` runs lint → test → build.
+`prepublishOnly` runs lint → test → build. CI (`.github/workflows/ci.yml`) runs the same on Node 22 and 24, then packs the package and loads it from CommonJS and ESM. The package is CommonJS with an `exports` map, so only the root entry point (and `package.json`) can be imported. TypeScript 6 defaults `types` to `[]`, so `tsconfig.json` and the inline ts-jest config list them explicitly.
 
 ## Architecture
 
