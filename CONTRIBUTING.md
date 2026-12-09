@@ -25,10 +25,10 @@ npm ci
 | Command         | What it does                                          |
 | --------------- | ----------------------------------------------------- |
 | `npm run lint`  | Runs ESLint on `src/`                                 |
-| `npm test`      | Runs the Jest test suite with coverage                |
+| `npm test`      | Runs the Jest test suite; coverage must stay at 100%  |
 | `npm run build` | Compiles the library to `dist/` (CommonJS + typings)  |
 
-Run them before opening a pull request.
+CI runs them on Node 22 and 24 for every push and pull request, then installs the packed package and loads it from CommonJS and ESM. Run them before opening a pull request.
 
 ## Branches and commits
 

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Install the packed package and load it from CommonJS and ESM
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm pack "$GITHUB_WORKSPACE" --silent
+          npm init -y > /dev/null
+          npm install --silent ./surge-kit-*.tgz
+          node -e "const kit = require('surge-kit'); for (const name of ['Relay', 'UseRelay', 'Fallback', 'Retry', 'Bulkhead', 'RateLimit', 'Cache']) if (typeof kit[name] !== 'function') throw new Error(name + ' is not exported')"
+          node --input-type=module -e "import { Relay, UseRelay, Fallback, Retry, Bulkhead, RateLimit, Cache } from 'surge-kit'; new Relay().cleanup();"
