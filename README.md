@@ -1,17 +1,18 @@
 <p align="center">
-  <img src="./assets/surge-kit-banner1.png" alt="Surge Kit Banner" width="500">
+  <img src="./assets/banner.webp" alt="surge-kit: circuit breaker and resilience toolkit for Node.js" width="500">
 </p>
 
 Read this in other languages: [Português (Brasil)](./README.pt-BR.md)
 
 # Surge Kit
 
-![NPM Version](https://img.shields.io/npm/v/surge-kit)
-![Build Status](https://img.shields.io/github/actions/workflow/status/Dev-Etto/surge-kit/main.yml?branch=main)
-![Test Coverage](https://img.shields.io/codecov/c/github/Dev-Etto/surge-kit)
-![NPM Downloads](https://img.shields.io/npm/dm/surge-kit)
+[![npm version](https://img.shields.io/npm/v/surge-kit)](https://www.npmjs.com/package/surge-kit)
+[![CI](https://img.shields.io/github/actions/workflow/status/Dev-Etto/surge-kit/ci.yml?branch=develop&label=CI)](https://github.com/Dev-Etto/surge-kit/actions/workflows/ci.yml)
+[![npm downloads](https://img.shields.io/npm/dm/surge-kit)](https://www.npmjs.com/package/surge-kit)
+[![node](https://img.shields.io/node/v/surge-kit)](https://nodejs.org/)
+[![license](https://img.shields.io/npm/l/surge-kit)](LICENSE)
 
-A **lightweight**, **zero-dependency**, and **modern** Circuit Breaker library for Node.js, built with a focus on `async/await` and TypeScript. Protect your services with a clean programmatic API, elegant **TypeScript decorators** (`@UseRelay`, `@Fallback`), or flexible fallback registration—choose the approach that fits your architecture.
+A **lightweight**, **zero-dependency** resilience toolkit for Node.js and TypeScript: a **circuit breaker** plus **retry** with exponential backoff, **bulkhead**, **rate limit**, **cache** and **fallback**. Use it through a small programmatic API or through **TypeScript decorators** (`@UseRelay`, `@Retry`, `@Bulkhead`, `@RateLimit`, `@Cache`, `@Fallback`) that combine in any order.
 
 ---
 
@@ -392,11 +393,11 @@ const result = await relay.run(primary.getData); // Returns 'Cached Data'
 
 ## 📚 API and Usage Patterns
 
-1. `run(fn, ...args)`
+### 1. `run(fn, ...args)`
 
-## This is the main method. It receives the function to be executed and passes all subsequent arguments to it.
+This is the main method. It receives the function to be executed and passes all subsequent arguments to it.
 
-# With a Simple Function
+#### With a Simple Function
 You can pass any function that returns a Promise.
 
 ```ts
@@ -408,7 +409,7 @@ async function findUser(id) {
 const user = await relay.run(findUser, 123);
 ```
 
-## With a Class Method
+#### With a Class Method
 When protecting a class method (which depends on **this**), use **.bind()** to ensure that the context (**this**) is preserved.
 
 ```ts
@@ -558,7 +559,7 @@ describe('My Service', () => {
 });
 ```
 
-## 4. Observability (Events)
+### 4. Observability (Events)
 **Relay** extends **EventEmitter**. You can listen for events to log and monitor the circuit's state.
 
 ```ts
@@ -581,9 +582,9 @@ relay.on(RelayEvents.FAILURE, (error) => {
 });
 ```
 
-## 4. Metrics and Health
+### 5. Metrics and Health
 
-The `surge-kit` It tracks internal metrics of successes, failures, and timeouts, allowing you to monitor the health of your circuit breaker. You can obtain these metrics using the method `getMetrics()`.
+`surge-kit` tracks internal metrics of successes, failures, and timeouts, allowing you to monitor the health of your circuit breaker. You can obtain these metrics using the method `getMetrics()`.
 
 ```typescript
 const relay = new Relay();
@@ -604,7 +605,7 @@ console.log(metrics);
 
 The method `getMetrics()` returns an object with the following structure:
 
--   `state`: The current state of the relay (`CLOSED`, `OPEN`, or `HALF-OPEN`).
+-   `state`: The current state of the relay (`CLOSED`, `OPEN`, or `HALF_OPEN`).
 -   `successes`: The total number of successful calls.
 -   `failures`: The total number of failed calls (including timeouts).
 -   `timeouts`: The total number of calls that exceeded the time limit.
@@ -617,6 +618,20 @@ server.get('/metrics/my-service', (req, res) => {
   res.json(relay.getMetrics());
 });
 ```
+
+## ⚖️ How it compares
+
+[opossum](https://github.com/nodeshift/opossum) and [cockatiel](https://github.com/connor4312/cockatiel) are good, established choices, and like surge-kit they have no runtime dependencies.
+
+- **opossum** is a mature circuit breaker with rolling-window statistics: it opens when the error percentage in a time window crosses a threshold. surge-kit's `Relay` opens after a number of consecutive failures.
+- **cockatiel** brings [Polly](https://github.com/App-vNext/Polly)-style policies (retry, circuit breaker, timeout, bulkhead, fallback) that you compose with `wrap()`, plus cancellation through `AbortSignal`.
+- **surge-kit** is built around decorators: each concern is its own decorator, and the decorators always run in the same order (`Fallback → Cache → Bulkhead → RateLimit → Relay → Retry`) however you stack them. It also covers client-side rate limiting and in-memory caching.
+
+Choose surge-kit if you protect class methods and want resilience declared next to them with little setup.
+
+## 🤝 Contributing
+
+Ideas, bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the project and open a pull request. Questions go to [Discussions](https://github.com/Dev-Etto/surge-kit/discussions), and security problems to [SECURITY.md](SECURITY.md).
 
 ## 📜 License
 Distributed under the [MIT License](LICENSE).

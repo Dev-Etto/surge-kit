@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Dev-Etto/surge-kit#readme
+    about: Read the README for installation, usage and examples before opening an issue.
+  - name: Questions
+    url: https://github.com/Dev-Etto/surge-kit/discussions
+    about: Ask how to use surge-kit or share an idea in Discussions.
+  - name: Security problem
+    url: https://github.com/Dev-Etto/surge-kit/security/advisories/new
+    about: Report a vulnerability privately, as SECURITY.md explains.
