@@ -2,6 +2,9 @@ import { clampTimerDelay } from '../timers';
 import { decorateMethod, LayerRank } from './pipeline';
 import { assertInteger, assertNumber } from './validate';
 
+/**
+ * Options for `@Retry`.
+ */
 export interface RetryOptions {
   /**
    * Maximum number of attempts, including the first call.

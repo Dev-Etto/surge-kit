@@ -1,0 +1,22 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "surge-kit",
+  "entryPoints": ["src/index.ts"],
+  "out": "site",
+  "readme": "README.md",
+  "projectDocuments": ["README.pt-BR.md"],
+  "hostedBaseUrl": "https://dev-etto.github.io/surge-kit/",
+  "navigationLinks": {
+    "GitHub": "https://github.com/Dev-Etto/surge-kit",
+    "npm": "https://www.npmjs.com/package/surge-kit"
+  },
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "treatWarningsAsErrors": true,
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "notDocumented": true
+  }
+}

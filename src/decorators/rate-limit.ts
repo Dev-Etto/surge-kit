@@ -3,6 +3,9 @@ import { monotonicNow } from '../timers';
 import { decorateMethod, LayerRank } from './pipeline';
 import { assertInteger, assertNumber } from './validate';
 
+/**
+ * Options for `@RateLimit`.
+ */
 export interface RateLimitOptions {
   /**
    * Maximum number of calls allowed within `windowMs`.
