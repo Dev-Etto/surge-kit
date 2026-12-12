@@ -327,11 +327,34 @@ class ServicoProduto {
 | `ttl` | `number` | — | Milissegundos que um resultado fica em cache (no máximo `2147483647`, cerca de 24,8 dias). |
 | `key` | `(...args) => string` | `defaultCacheKey` | Monta a chave do cache a partir dos argumentos. Lance um erro para pular o cache numa chamada. |
 | `maxSize` | `number` | `Infinity` | Máximo de entradas por instância; a usada há mais tempo é removida. |
+| `staleIfError` | `number` | `0` | Milissegundos extras em que um resultado expirado é mantido para ser retornado quando a chamada falha. `ttl + staleIfError` pode ser no máximo `2147483647`. |
+| `onStale` | `(error, key) => void` | — | Chamada quando um resultado antigo é retornado no lugar de um erro, ex.: para registrar em log. |
 
 - Só resultados de sucesso entram no cache. Erros e resultados do `@Fallback` nunca entram.
 - Chamadas simultâneas com a mesma chave compartilham a mesma Promise pendente.
 - Um acerto no cache pula todas as outras camadas, então dados em cache continuam sendo servidos com o circuito `OPEN`.
 - Cada instância tem o próprio cache, e entradas expiradas são removidas automaticamente.
+
+#### Servindo dados antigos quando a chamada falha
+
+Para dados que mudam devagar (detalhes de produto, configuração, cotações), o último valor bom costuma ser melhor que um erro. Com `staleIfError`, um resultado expirado é mantido por mais esse tanto de milissegundos:
+
+```ts
+class ServicoProduto {
+  // Fresco por 5s. Depois disso, se a chamada falhar (inclusive com RelayOpenError),
+  // retorna o último valor bom por até mais 60s.
+  @Cache({ ttl: 5000, staleIfError: 60000, onStale: (error, key) => logger.warn('stale', key, error) })
+  @UseRelay()
+  async obterDetalhesProduto(id: string) {
+    // ...
+  }
+}
+```
+
+- Depois que o `ttl` expira, toda chamada continua indo ao serviço. Um sucesso retorna e guarda o valor novo; o antigo só é usado quando a chamada falha.
+- Qualquer falha das camadas de baixo conta: o erro do próprio método, `RelayOpenError`, `RateLimitExceededError` ou `BulkheadRejectedError`. O `@Fallback` só roda quando não há valor antigo para retornar.
+- Retornar um valor antigo não o renova: ele expira `ttl + staleIfError` depois de entrar no cache.
+- Se o `onStale` lançar um erro, o valor antigo é retornado mesmo assim.
 - A chave padrão (`defaultCacheKey`, exportada) codifica primitivos, arrays, objetos simples e `Date`s válidas, e diferencia `undefined`, `null`, `NaN`, `Infinity`, `-0` e bigints. Qualquer outro argumento poderia colidir com um valor diferente, então a chamada passa sem cache. Isso inclui instâncias de classe, `Map`, `Set`, typed arrays, `Buffer`, funções, symbols, datas inválidas e objetos circulares. Passe uma `key` para cachear esses casos, ex.: `key: (usuario) => usuario.id`.
 
 É um cache pequeno de resiliência, não um substituto para um armazenamento compartilhado como o Redis.

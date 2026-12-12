@@ -327,11 +327,34 @@ class ProductService {
 | `ttl` | `number` | — | Milliseconds a result stays cached (at most `2147483647`, about 24.8 days). |
 | `key` | `(...args) => string` | `defaultCacheKey` | Builds the cache key from the arguments. Throw to skip the cache for a call. |
 | `maxSize` | `number` | `Infinity` | Maximum entries per instance; the least recently used one is evicted. |
+| `staleIfError` | `number` | `0` | Extra milliseconds an expired result is kept to be returned when the call fails. `ttl + staleIfError` can be at most `2147483647`. |
+| `onStale` | `(error, key) => void` | — | Called when a stale result is returned instead of an error, e.g. to log it. |
 
 - Only successful results are cached. Errors and `@Fallback` results never are.
 - Concurrent calls with the same key share the same pending Promise.
 - Cache hits skip every other layer, so cached data is still served while the circuit is `OPEN`.
 - Each instance has its own cache, and expired entries are removed automatically.
+
+#### Serving stale data when the call fails
+
+For data that changes slowly (product details, config, exchange rates), the last good value is often better than an error. With `staleIfError`, an expired result is kept for that many more milliseconds:
+
+```ts
+class ProductService {
+  // Fresh for 5s. After that, if the call fails (including RelayOpenError),
+  // return the last good value for up to 60s more.
+  @Cache({ ttl: 5000, staleIfError: 60000, onStale: (error, key) => logger.warn('stale', key, error) })
+  @UseRelay()
+  async getProductDetails(id: string) {
+    // ...
+  }
+}
+```
+
+- Once the `ttl` expires, every call still goes to the service. A success returns and caches the fresh value; the stale one is used only when the call fails.
+- Any failure from the layers below counts: the method's own error, `RelayOpenError`, `RateLimitExceededError` or `BulkheadRejectedError`. `@Fallback` only runs when there is no stale value to return.
+- Returning a stale value does not refresh it: it expires `ttl + staleIfError` after it was cached.
+- If `onStale` throws, the stale value is still returned.
 - The default key (`defaultCacheKey`, exported) encodes primitives, arrays, plain objects and valid `Date`s, and keeps `undefined`, `null`, `NaN`, `Infinity`, `-0` and bigints apart. Any other argument could collide with a different value, so the call goes through uncached. That covers class instances, `Map`, `Set`, typed arrays, `Buffer`, functions, symbols, invalid dates and circular objects. Pass a `key` to cache those, e.g. `key: (user) => user.id`.
 
 This is a small resilience cache, not a replacement for a shared store like Redis.
