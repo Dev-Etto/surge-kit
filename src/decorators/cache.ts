@@ -102,7 +102,12 @@ interface CacheEntry {
   expiresAt: number;
   staleUntil: number;
   settled: boolean;
-  timer: NodeJS.Timeout;
+  timer?: NodeJS.Timeout;
+  /**
+   * While this entry is pending: the last successful entry it replaced, to
+   * fall back to if it fails.
+   */
+  lastGood?: CacheEntry;
 }
 
 /**
@@ -178,6 +183,15 @@ export function Cache(options: CacheOptions): any {
       }
     };
 
+    const insert = (store: Map<string, CacheEntry>, cacheKey: string, entry: CacheEntry, lifetime: number) => {
+      // The options validation already keeps this delay in range; the clamp
+      // guards it in case that validation ever changes.
+      entry.timer = setTimeout(() => remove(store, cacheKey, entry), clampTimerDelay(lifetime));
+      // Expiry timers alone should not keep the process alive.
+      entry.timer.unref();
+      store.set(cacheKey, entry);
+    };
+
     return decorateMethod('Cache', propertyKey, descriptor, LayerRank.CACHE, (next) => (invocation) => {
       let cacheKey: string;
       try {
@@ -194,28 +208,36 @@ export function Cache(options: CacheOptions): any {
         store.set(cacheKey, hit);
         return hit.value;
       }
-      const stale = hit && hit.settled && hit.staleUntil > monotonicNow() ? hit : undefined;
-      if (hit && !stale) {
+      // A pending refresh that outlived its ttl still knows the last good value.
+      const lastGood = hit?.settled ? hit : hit?.lastGood;
+      const stale = lastGood && lastGood.staleUntil > monotonicNow() ? lastGood : undefined;
+      // The stale entry leaves the store (and its timer) too: it lives on only
+      // through this call, which puts it back if the call fails.
+      if (hit) {
         remove(store, cacheKey, hit);
       }
 
-      const serveStale = (staleEntry: CacheEntry, error: unknown) => {
+      const fallBack = (error: unknown, restore: boolean) => {
+        const remaining = stale ? stale.staleUntil - monotonicNow() : 0;
+        if (!stale || remaining <= 0) {
+          throw error;
+        }
+        if (restore) {
+          insert(store, cacheKey, stale, remaining);
+        }
         try {
           onStale?.(error, cacheKey);
         } catch {
           // A failing onStale (e.g. a broken logger) must not turn the stale value into an error.
         }
-        return staleEntry.value;
+        return stale.value;
       };
 
       let value: any;
       try {
         value = next(invocation);
       } catch (error) {
-        if (!stale) {
-          throw error;
-        }
-        return serveStale(stale, error);
+        return fallBack(error, true);
       }
       const isAsync = Boolean(value && typeof value.then === 'function');
 
@@ -225,16 +247,9 @@ export function Cache(options: CacheOptions): any {
         expiresAt: now + ttl,
         staleUntil: now + ttl + staleIfError,
         settled: !isAsync,
-        // The options validation already keeps this delay in range; the clamp
-        // guards it in case that validation ever changes.
-        timer: setTimeout(() => remove(store, cacheKey, entry), clampTimerDelay(ttl + staleIfError)),
+        lastGood: isAsync ? stale : undefined,
       };
-      // Expiry timers alone should not keep the process alive.
-      entry.timer.unref();
-      // A stale entry may still hold the key: delete it first so the key
-      // moves to the most recently used position.
-      store.delete(cacheKey);
-      store.set(cacheKey, entry);
+      insert(store, cacheKey, entry, ttl + staleIfError);
 
       if (store.size > maxSize) {
         const [oldestKey, oldest] = store.entries().next().value as [string, CacheEntry];
@@ -247,22 +262,14 @@ export function Cache(options: CacheOptions): any {
         entry.value = value.then(
           (result: any) => {
             entry.settled = true;
+            entry.lastGood = undefined;
             return result;
           },
           (error: unknown) => {
-            const usable = stale && stale.staleUntil > monotonicNow() ? stale : undefined;
-            if (store.get(cacheKey) === entry) {
-              clearTimeout(entry.timer);
-              if (usable) {
-                store.set(cacheKey, usable);
-              } else {
-                store.delete(cacheKey);
-              }
-            }
-            if (!usable) {
-              throw error;
-            }
-            return serveStale(usable, error);
+            // Only restore the stale entry if nothing replaced or evicted this one.
+            const owner = store.get(cacheKey) === entry;
+            remove(store, cacheKey, entry);
+            return fallBack(error, owner);
           }
         );
       }
