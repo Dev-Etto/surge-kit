@@ -1,4 +1,4 @@
-import { MAX_TIMER_DELAY, monotonicNow } from '../timers';
+import { clampTimerDelay, MAX_TIMER_DELAY, monotonicNow } from '../timers';
 import { decorateMethod, LayerRank } from './pipeline';
 import { assertInteger, assertNumber } from './validate';
 
@@ -22,6 +22,18 @@ export interface CacheOptions {
    * @default Infinity
    */
   maxSize?: number;
+  /**
+   * Time in milliseconds an expired entry is kept after `ttl`. Within that
+   * window a fresh call is still made, and the old value is returned only
+   * if that call fails (including `RelayOpenError`).
+   * @default 0
+   */
+  staleIfError?: number;
+  /**
+   * Called when a stale value is returned instead of an error. Receives the
+   * error and the cache key. Useful for logging.
+   */
+  onStale?: (error: unknown, key: string) => void;
 }
 
 /**
@@ -88,7 +100,14 @@ const TAG = '__surgeKitCacheKey';
 interface CacheEntry {
   value: any;
   expiresAt: number;
-  timer: NodeJS.Timeout;
+  staleUntil: number;
+  settled: boolean;
+  timer?: NodeJS.Timeout;
+  /**
+   * While this entry is pending: the last successful entry it replaced, to
+   * fall back to if it fails.
+   */
+  lastGood?: CacheEntry;
 }
 
 /**
@@ -99,8 +118,11 @@ interface CacheEntry {
  * - Only successful results are kept: a rejected Promise or a thrown error is
  *   never cached, and `@Fallback` results are never cached either.
  * - Concurrent calls with the same key share the same pending Promise.
- * - Entries are removed when they expire, so the cache does not grow forever.
- *   Use `maxSize` to also bound the number of entries.
+ * - With `staleIfError`, an expired entry is kept for that many more
+ *   milliseconds and returned when the call fails, instead of the error. A
+ *   successful call still replaces it.
+ * - Entries are removed after `ttl + staleIfError`, so the cache does not grow
+ *   forever. Use `maxSize` to also bound the number of entries.
  * - Each instance has its own cache. If the key cannot be built (see
  *   `defaultCacheKey`), the call goes through uncached.
  *
@@ -109,13 +131,15 @@ interface CacheEntry {
  *
  * @example
  * class ProductService {
- *   @Cache({ ttl: 5000 })
+ *   // Fresh for 5s; if a call fails after that, the last good value is
+ *   // returned for up to 60s more.
+ *   @Cache({ ttl: 5000, staleIfError: 60000 })
  *   @UseRelay()
  *   async getProductDetails(id: string) { ... }
  * }
  */
 export function Cache(options: CacheOptions): any {
-  const { ttl, key = defaultCacheKey, maxSize = Infinity } = options;
+  const { ttl, key = defaultCacheKey, maxSize = Infinity, staleIfError = 0, onStale } = options;
 
   assertNumber('Cache', 'ttl', ttl, 1);
   if (ttl > MAX_TIMER_DELAY) {
@@ -123,6 +147,13 @@ export function Cache(options: CacheOptions): any {
   }
   if (maxSize !== Infinity) {
     assertInteger('Cache', 'maxSize', maxSize, 1);
+  }
+
+  assertNumber('Cache', 'staleIfError', staleIfError, 0);
+  if (ttl + staleIfError > MAX_TIMER_DELAY) {
+    throw new TypeError(
+      `@Cache: "ttl" + "staleIfError" must be at most ${MAX_TIMER_DELAY}ms (about 24.8 days), got ${ttl + staleIfError}.`
+    );
   }
 
   return function (
@@ -152,6 +183,15 @@ export function Cache(options: CacheOptions): any {
       }
     };
 
+    const insert = (store: Map<string, CacheEntry>, cacheKey: string, entry: CacheEntry, lifetime: number) => {
+      // The options validation already keeps this delay in range; the clamp
+      // guards it in case that validation ever changes.
+      entry.timer = setTimeout(() => remove(store, cacheKey, entry), clampTimerDelay(lifetime));
+      // Expiry timers alone should not keep the process alive.
+      entry.timer.unref();
+      store.set(cacheKey, entry);
+    };
+
     return decorateMethod('Cache', propertyKey, descriptor, LayerRank.CACHE, (next) => (invocation) => {
       let cacheKey: string;
       try {
@@ -168,31 +208,73 @@ export function Cache(options: CacheOptions): any {
         store.set(cacheKey, hit);
         return hit.value;
       }
+      // A pending refresh that outlived its ttl still knows the last good value.
+      const lastGood = hit?.settled ? hit : hit?.lastGood;
+      const stale = lastGood && lastGood.staleUntil > monotonicNow() ? lastGood : undefined;
+      // The stale entry leaves the store (and its timer) too: it lives on only
+      // through this call, which puts it back if the call fails.
       if (hit) {
         remove(store, cacheKey, hit);
       }
 
-      const value = next(invocation);
+      const fallBack = (error: unknown, restore: boolean) => {
+        const remaining = stale ? stale.staleUntil - monotonicNow() : 0;
+        if (!stale || remaining <= 0) {
+          throw error;
+        }
+        if (restore) {
+          insert(store, cacheKey, stale, remaining);
+        }
+        try {
+          onStale?.(error, cacheKey);
+        } catch {
+          // A failing onStale (e.g. a broken logger) must not turn the stale value into an error.
+        }
+        return stale.value;
+      };
 
+      let value: any;
+      try {
+        value = next(invocation);
+      } catch (error) {
+        return fallBack(error, true);
+      }
+      const isAsync = Boolean(value && typeof value.then === 'function');
+
+      const now = monotonicNow();
       const entry: CacheEntry = {
         value,
-        expiresAt: monotonicNow() + ttl,
-        timer: setTimeout(() => remove(store, cacheKey, entry), ttl),
+        expiresAt: now + ttl,
+        staleUntil: now + ttl + staleIfError,
+        settled: !isAsync,
+        lastGood: isAsync ? stale : undefined,
       };
-      // Expiry timers alone should not keep the process alive.
-      entry.timer.unref();
-      store.set(cacheKey, entry);
+      insert(store, cacheKey, entry, ttl + staleIfError);
 
       if (store.size > maxSize) {
         const [oldestKey, oldest] = store.entries().next().value as [string, CacheEntry];
         remove(store, oldestKey, oldest);
       }
 
-      if (value && typeof value.then === 'function') {
-        value.then(undefined, () => remove(store, cacheKey, entry));
+      if (isAsync) {
+        // Callers sharing this pending call must all get the stale value on
+        // failure, so the stored Promise is the one that falls back to it.
+        entry.value = value.then(
+          (result: any) => {
+            entry.settled = true;
+            entry.lastGood = undefined;
+            return result;
+          },
+          (error: unknown) => {
+            // Only restore the stale entry if nothing replaced or evicted this one.
+            const owner = store.get(cacheKey) === entry;
+            remove(store, cacheKey, entry);
+            return fallBack(error, owner);
+          }
+        );
       }
 
-      return value;
+      return entry.value;
     });
   };
 }
