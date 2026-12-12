@@ -555,6 +555,98 @@ describe('@Cache', () => {
       expect(onStale).toHaveBeenCalledTimes(1);
     });
 
+    it('should keep the last good value while a refresh is pending past its ttl', async () => {
+      const fn = jest.fn()
+        .mockResolvedValueOnce('good')
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockRejectedValue(down);
+
+      class Service {
+        @Cache({ ttl: 1000, staleIfError: 5000 })
+        async get() { return fn(); }
+      }
+      const service = new Service();
+
+      await service.get();
+      jest.advanceTimersByTime(1000);
+      void service.get(); // a slow refresh that never settles
+      jest.advanceTimersByTime(1000);
+
+      await expect(service.get()).resolves.toBe('good');
+      expect(fn).toHaveBeenCalledTimes(3);
+    });
+
+    it('should not keep timers for entries that were replaced', async () => {
+      const { service } = createService({ maxSize: 1 });
+
+      for (let i = 0; i < 5; i++) {
+        await service.get('a');
+        jest.advanceTimersByTime(1000);
+      }
+
+      expect(jest.getTimerCount()).toBe(1);
+    });
+
+    it('should expire a restored stale entry at its original deadline', async () => {
+      const { service, state } = createService();
+
+      await service.get('a');
+      jest.advanceTimersByTime(1000);
+      state.fail = true;
+      await expect(service.get('a')).resolves.toBe('a-1');
+
+      jest.advanceTimersByTime(5000);
+      expect(jest.getTimerCount()).toBe(0);
+      await expect(service.get('a')).rejects.toBe(down);
+    });
+
+    it('should not serve a synchronous stale value when the window ends during the call', () => {
+      let fail = false;
+      const fn = jest.fn(() => {
+        if (fail) {
+          jest.advanceTimersByTime(1000);
+          throw down;
+        }
+        return 'value';
+      });
+      class Service {
+        @Cache({ ttl: 1000, staleIfError: 5000 })
+        get() { return fn(); }
+      }
+      const service = new Service();
+
+      service.get();
+      jest.advanceTimersByTime(5500);
+      fail = true;
+
+      expect(() => service.get()).toThrow(down);
+    });
+
+    it('should mark a synchronous stale value as recently used', () => {
+      let fail = false;
+      const fn = jest.fn((id: string) => {
+        if (fail) throw down;
+        return id;
+      });
+      class Service {
+        @Cache({ ttl: 1000, staleIfError: 5000, maxSize: 2 })
+        get(id: string) { return fn(id); }
+      }
+      const service = new Service();
+
+      service.get('a');
+      service.get('b');
+      jest.advanceTimersByTime(1000);
+      fail = true;
+      expect(service.get('a')).toBe('a'); // stale: 'a' becomes the most recently used
+
+      fail = false;
+      service.get('c'); // evicts 'b', not 'a'
+      fail = true;
+      expect(service.get('a')).toBe('a');
+      expect(() => service.get('b')).toThrow(down);
+    });
+
     it.each([
       [{ ttl: 1000, staleIfError: -1 }, '"staleIfError" must be a number >= 0'],
       [{ ttl: 1000, staleIfError: Infinity }, '"ttl" + "staleIfError" must be at most'],
